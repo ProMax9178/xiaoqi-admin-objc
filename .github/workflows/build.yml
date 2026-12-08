@@ -1,0 +1,84 @@
+name: build-ios-linux
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install clang + lld
+        run: |
+          set -e
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq clang lld llvm zip
+          clang --version | head -2
+          ld64.lld --version
+          node --version
+
+      - name: Fetch iOS 26.5 SDK
+        run: |
+          set -e
+          curl -fsSL -o sdk.tgz https://github.com/CacheW/TheosWin/releases/download/sdks-v1/iPhoneOS26.5-windows.sdk.tar.gz
+          mkdir -p sdk
+          tar xzf sdk.tgz -C sdk
+          SDK=$(find "$PWD/sdk" -maxdepth 2 -name "*.sdk" -type d | head -1)
+          test -d "$SDK/System/Library/Frameworks/UIKit.framework"
+          test -d "$SDK/System/Library/Frameworks/PhotosUI.framework"
+          echo "SDK_PATH=$SDK" >> "$GITHUB_ENV"
+          du -sh "$SDK"
+
+      - name: Build
+        run: |
+          set -eo pipefail
+          chmod +x build.sh
+          ./build.sh 2>&1 | tee build.log
+
+      - name: Verify IPA
+        if: always()
+        run: |
+          set -e
+          IPA=build/XiaoQiAdmin-unsigned.ipa
+          if [ -f "$IPA" ]; then
+            echo "== 首路径 =="
+            unzip -l "$IPA" | head -5
+            rm -rf /tmp/chk
+            mkdir -p /tmp/chk
+            unzip -q -o "$IPA" -d /tmp/chk
+            python3 -c "import plistlib; d=plistlib.load(open('/tmp/chk/Payload/XiaoQiAdmin.app/Info.plist','rb')); print('bundle id :', d.get('CFBundleIdentifier')); print('name      :', d.get('CFBundleDisplayName')); print('min ios   :', d.get('MinimumOSVersion')); print('family    :', d.get('UIDeviceFamily')); print('exe       :', d.get('CFBundleExecutable'))"
+            file /tmp/chk/Payload/XiaoQiAdmin.app/XiaoQiAdmin
+            echo "== LC_BUILD_VERSION =="
+            llvm-objdump --macho --private-headers /tmp/chk/Payload/XiaoQiAdmin.app/XiaoQiAdmin \
+              | grep -A 5 "LC_BUILD_VERSION" || echo "没有该段"
+            ls -lh /tmp/chk/Payload/XiaoQiAdmin.app
+          else
+            echo "没有产出 IPA"
+          fi
+
+      - name: Publish release
+        if: always()
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: build-${{ github.run_number }}
+          name: XiaoQiAdmin build ${{ github.run_number }}
+          fail_on_unmatched_files: false
+          files: |
+            build/XiaoQiAdmin-unsigned.ipa
+            build.log
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: XiaoQiAdmin-unsigned
+          path: |
+            build/XiaoQiAdmin-unsigned.ipa
+            build.log
+          if-no-files-found: warn
