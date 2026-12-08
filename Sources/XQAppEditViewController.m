@@ -13,7 +13,8 @@ static BOOL B(id v) { return [v isKindOfClass:[NSNumber class]] ? [v boolValue] 
 
 #pragma mark - 带占位的多行输入
 
-@interface XQTextView : UIView
+@interface XQTextView : UIView <UITextViewDelegate>
+- (instancetype)initWithPlaceholder:(NSString *)placeholder height:(CGFloat)height;
 @property (nonatomic, strong) UITextView *textView;
 @property (nonatomic, strong) UILabel *placeholderLabel;
 - (void)setText:(NSString *)text;
@@ -51,13 +52,13 @@ static BOOL B(id v) { return [v isKindOfClass:[NSNumber class]] ? [v boolValue] 
             [_placeholderLabel.leadingAnchor constraintEqualToAnchor:self.leadingAnchor constant:11]
         ]];
 
-        [_textView addTarget:self action:@selector(edited) forControlEvents:UIControlEventEditingChanged];
+        _textView.delegate = self;
     }
     return self;
 }
 
-- (void)edited {
-    self.placeholderLabel.hidden = self.textView.text.length > 0;
+- (void)textViewDidChange:(UITextView *)textView {
+    self.placeholderLabel.hidden = textView.text.length > 0;
 }
 
 - (void)setText:(NSString *)text {
@@ -93,7 +94,7 @@ static BOOL B(id v) { return [v isKindOfClass:[NSNumber class]] ? [v boolValue] 
 @property (nonatomic, strong) UIStackView *shotStack;
 
 @property (nonatomic, strong) NSMutableArray<NSString *> *keptShots;
-@property (nonatomic, strong) NSMutableArray<UIImage *> *newShots;
+@property (nonatomic, strong) NSMutableArray<UIImage *> *addedShots;
 @property (nonatomic, strong) UIActivityIndicatorView *spinner;
 @end
 
@@ -104,10 +105,13 @@ static BOOL B(id v) { return [v isKindOfClass:[NSNumber class]] ? [v boolValue] 
         _isNew = isNew;
         _item = [NSMutableDictionary dictionaryWithDictionary:item ?: @{}];
         _keptShots = [NSMutableArray array];
-        for (id p in (NSArray *)(_item[@"screenshots"] ?: @[])) {
-            if ([p isKindOfClass:[NSString class]]) [_keptShots addObject:p];
+        id shots = _item[@"screenshots"];
+        if ([shots isKindOfClass:[NSArray class]]) {
+            for (id p in (NSArray *)shots) {
+                if ([p isKindOfClass:[NSString class]]) [_keptShots addObject:p];
+            }
         }
-        _newShots = [NSMutableArray array];
+        _addedShots = [NSMutableArray array];
     }
     return self;
 }
@@ -366,8 +370,8 @@ static BOOL B(id v) { return [v isKindOfClass:[NSNumber class]] ? [v boolValue] 
         [img.heightAnchor constraintEqualToConstant:170].active = YES;
         [self.shotStack addArrangedSubview:[self shotCell:img index:i isNew:NO]];
     }
-    for (NSUInteger i = 0; i < self.newShots.count; i++) {
-        UIImageView *img = [[UIImageView alloc] initWithImage:self.newShots[i]];
+    for (NSUInteger i = 0; i < self.addedShots.count; i++) {
+        UIImageView *img = [[UIImageView alloc] initWithImage:self.addedShots[i]];
         img.contentMode = UIViewContentModeScaleAspectFill;
         img.clipsToBounds = YES;
         img.layer.cornerRadius = 10;
@@ -427,7 +431,7 @@ static BOOL B(id v) { return [v isKindOfClass:[NSNumber class]] ? [v boolValue] 
     NSNumber *isNew = objc_getAssociatedObject(sender, "xq.new");
     NSUInteger idx = (NSUInteger)sender.tag;
     if (isNew.boolValue) {
-        if (idx < self.newShots.count) [self.newShots removeObjectAtIndex:idx];
+        if (idx < self.addedShots.count) [self.addedShots removeObjectAtIndex:idx];
     } else {
         if (idx < self.keptShots.count) [self.keptShots removeObjectAtIndex:idx];
     }
@@ -437,7 +441,7 @@ static BOOL B(id v) { return [v isKindOfClass:[NSNumber class]] ? [v boolValue] 
 - (void)addShots {
     __weak typeof(self) weakSelf = self;
     [XQPhotoPicker presentFrom:self limit:9 done:^(NSArray<UIImage *> *images) {
-        [weakSelf.newShots addObjectsFromArray:images];
+        [weakSelf.addedShots addObjectsFromArray:images];
         [weakSelf refreshShots];
     }];
 }
@@ -515,7 +519,7 @@ static BOOL B(id v) { return [v isKindOfClass:[NSNumber class]] ? [v boolValue] 
     __weak typeof(self) weakSelf = self;
     [[XQStore shared] saveApp:self.item
                     iconImage:self.iconImage
-                     newShots:self.newShots
+                     newShots:self.addedShots
                    keptShots:self.keptShots
                    completion:^(NSString *err) {
         weakSelf.navigationItem.rightBarButtonItem.enabled = YES;
