@@ -18,7 +18,7 @@ static NSInteger I(id v) { return [v isKindOfClass:[NSNumber class]] ? [v intege
 @interface XQTagsViewController () <UITextFieldDelegate>
 @property (nonatomic, strong) NSMutableArray<NSMutableDictionary *> *list;
 @property (nonatomic, strong) UIStackView *stack;
-@property (nonatomic, strong) UITextField *newField;
+@property (nonatomic, strong) UITextField *addField;
 @property (nonatomic) BOOL saving;
 @end
 
@@ -81,16 +81,16 @@ static NSInteger I(id v) { return [v isKindOfClass:[NSNumber class]] ? [v intege
     addRow.spacing = 10;
     addRow.alignment = UIStackViewAlignmentCenter;
 
-    self.newField = [XQField fieldWithPlaceholder:@"新分类名称"];
-    self.newField.textColor = UIColor.labelColor;
-    self.newField.delegate = self;
+    self.addField = [XQField fieldWithPlaceholder:@"新分类名称"];
+    self.addField.textColor = UIColor.labelColor;
+    self.addField.delegate = self;
     UIButton *add = [UIButton buttonWithType:UIButtonTypeSystem];
     [add setTitle:@"添加" forState:UIControlStateNormal];
     add.titleLabel.font = XQFont(15, UIFontWeightMedium);
     [add addTarget:self action:@selector(addTapped) forControlEvents:UIControlEventTouchUpInside];
     [add setContentHuggingPriority:UILayoutPriorityRequired forAxis:UILayoutConstraintAxisHorizontal];
 
-    [addRow addArrangedSubview:self.newField];
+    [addRow addArrangedSubview:self.addField];
     [addRow addArrangedSubview:add];
     [self.stack addArrangedSubview:[self card:@"新建分类" content:addRow]];
 
@@ -177,7 +177,7 @@ static NSInteger I(id v) { return [v isKindOfClass:[NSNumber class]] ? [v intege
 }
 
 - (void)addTapped {
-    NSString *name = [self.newField.text stringByTrimmingCharactersInSet:
+    NSString *name = [self.addField.text stringByTrimmingCharactersInSet:
                       [NSCharacterSet whitespaceCharacterSet]];
     if (name.length == 0) return;
 
@@ -392,8 +392,8 @@ static NSInteger I(id v) { return [v isKindOfClass:[NSNumber class]] ? [v intege
 @interface XQAccountViewController () <UITextFieldDelegate>
 @property (nonatomic, strong) UITextField *oldUser;
 @property (nonatomic, strong) UITextField *oldPass;
-@property (nonatomic, strong) UITextField *newUser;
-@property (nonatomic, strong) UITextField *newPass;
+@property (nonatomic, strong) UITextField *freshUser;
+@property (nonatomic, strong) UITextField *freshPass;
 @property (nonatomic, strong) UITextField *confirmPass;
 @property (nonatomic) BOOL saving;
 @end
@@ -414,8 +414,8 @@ static NSInteger I(id v) { return [v isKindOfClass:[NSNumber class]] ? [v intege
 
     self.oldUser = [self plain:@"原账号"];
     self.oldPass = [self secure:@"原密码"];
-    self.newUser = [self plain:@"新账号（不改可留空）"];
-    self.newPass = [self secure:@"新密码（至少 8 位）"];
+    self.freshUser = [self plain:@"新账号（不改可留空）"];
+    self.freshPass = [self secure:@"新密码（至少 8 位）"];
     self.confirmPass = [self secure:@"确认新密码"];
 
     UIStackView *cur = [[UIStackView alloc] init];
@@ -427,8 +427,8 @@ static NSInteger I(id v) { return [v isKindOfClass:[NSNumber class]] ? [v intege
     UIStackView *fresh = [[UIStackView alloc] init];
     fresh.axis = UILayoutConstraintAxisVertical;
     fresh.spacing = 12;
-    [fresh addArrangedSubview:self.newUser];
-    [fresh addArrangedSubview:self.newPass];
+    [fresh addArrangedSubview:self.freshUser];
+    [fresh addArrangedSubview:self.freshPass];
     [fresh addArrangedSubview:self.confirmPass];
 
     UILabel *hint = XQLabel(@"修改成功后会自动退出，请用新账号重新登录。",
@@ -503,9 +503,9 @@ static NSInteger I(id v) { return [v isKindOfClass:[NSNumber class]] ? [v intege
         XQAlert(self, @"提示", @"请输入原账号和密码");
         return;
     }
-    NSString *nu = [self.newUser.text stringByTrimmingCharactersInSet:
+    NSString *nu = [self.freshUser.text stringByTrimmingCharactersInSet:
                     [NSCharacterSet whitespaceCharacterSet]];
-    NSString *np = self.newPass.text ?: @"";
+    NSString *np = self.freshPass.text ?: @"";
     if (nu.length == 0 && np.length == 0) {
         XQAlert(self, @"提示", @"新账号和新密码至少填写一项");
         return;
